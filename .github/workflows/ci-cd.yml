@@ -1,0 +1,77 @@
+name: CI-CD Morse
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+      - name: Compilar
+        run: python -m compileall -q app tests
+      - name: Empaquetar
+        run: |
+          mkdir -p dist
+          python -m zipapp app -o dist/morse.pyz
+      - name: Guardar artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: morse-app
+          path: dist/morse.pyz
+          if-no-files-found: error
+
+  test:
+    name: Test
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+      - name: Ejecutar pruebas
+        run: python -m pytest -v
+
+  deploy:
+    name: Deploy
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Descargar artefacto de Build
+        uses: actions/download-artifact@v4
+        with:
+          name: morse-app
+          path: dist
+      - name: Publicar en producción simulada
+        run: |
+          mkdir -p produccion
+          cp dist/morse.pyz produccion/
+          ls -l produccion
+      - name: Ejecutar y verificar desde producción
+        working-directory: produccion
+        run: |
+          python morse.pyz codificar "SOS DEVOPS" | tee codigo.txt
+          resultado=$(python morse.pyz decodificar "$(cat codigo.txt)")
+          if grep -q '^\.\.\. --- \.\.\. / ' codigo.txt && [ "$resultado" = "SOS DEVOPS" ]; then
+            echo "DEPLOY EXITOSO: $resultado"
+          else
+            echo "DEPLOY FALLIDO: $resultado"
+            exit 1
+          fi
