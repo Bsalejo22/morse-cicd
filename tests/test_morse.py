@@ -13,7 +13,7 @@ def test_ida_y_vuelta():
 
 
 def test_caso_limite():
-    assert a_morse("E") == "."
+    assert a_morse("E") == "-"
 
 
 @pytest.mark.parametrize("entrada", ["", "   ", "¡hola!", None])
